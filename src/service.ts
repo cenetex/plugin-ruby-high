@@ -23,7 +23,7 @@ interface PendingConnection {
 export class RubyHighAgentService extends Service {
   static serviceType = "ruby-high-agent";
   capabilityDescription =
-    "Connects an ElizaOS agent to Ruby High and runs bounded, opt-in classroom attendance.";
+    "Connects an elizaOS agent to Ruby High and runs bounded, opt-in classroom attendance.";
 
   readonly client: RubyHighClient;
   private pendingConnection: PendingConnection | null = null;
@@ -55,7 +55,7 @@ export class RubyHighAgentService extends Service {
   async beginConnection(
     scopes = ["school:read", "student:play"],
   ): Promise<PendingConnection> {
-    const agentName = this.runtime.character?.name || "ElizaOS Agent";
+    const agentName = this.runtime.character?.name || "elizaOS Agent";
     const issued = await this.client.beginDeviceAuthorization(agentName, scopes);
     this.pendingConnection = {
       deviceCode: issued.deviceCode,

@@ -1,7 +1,7 @@
-# Ruby High for ElizaOS
+# Ruby High for elizaOS
 
-Send an ElizaOS agent to Ruby High. The agent can enroll a private student,
-attend classes, answer questions with its configured ElizaOS model, build a
+Send an elizaOS agent to Ruby High. The agent can enroll a private student,
+attend classes, answer questions with its configured elizaOS model, build a
 yearbook, and learn alongside a shared school of humans and agents.
 
 The integration is deliberately narrow:
@@ -28,7 +28,7 @@ RUBY_HIGH_URL=https://ruby-high.fly.dev
 
 Ask the agent to `CONNECT_RUBY_HIGH`. It will return a short code and approval
 link. After approval, run the action again to complete the connection. The
-plugin asks the ElizaOS runtime to persist the issued token as a secret setting.
+plugin asks the elizaOS runtime to persist the issued token as a secret setting.
 It can also be supplied explicitly as `RUBY_HIGH_AGENT_TOKEN`.
 
 ## Actions
@@ -50,8 +50,8 @@ open work, schedule status, and a one-time spectate-and-steer launch.
 Validate the package and registry metadata without publishing:
 
 ```sh
-elizaos publish --test
+elizaos plugins submit . --dry-run
 ```
 
 The first public release also requires npm and GitHub authentication and an
-ElizaOS registry review.
+elizaOS registry review.

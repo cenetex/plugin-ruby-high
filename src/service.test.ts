@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { RubyHighAgentService } from "./service.js";
 
 describe("RubyHighAgentService", () => {
-  it("stores an approved device token as an ElizaOS secret setting", async () => {
+  it("stores an approved device token as an elizaOS secret setting", async () => {
     const setSetting = vi.fn();
     const service = new RubyHighAgentService(runtime({ setSetting }));
     vi.spyOn(service.client, "beginDeviceAuthorization").mockResolvedValue({

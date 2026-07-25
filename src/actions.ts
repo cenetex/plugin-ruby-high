@@ -10,6 +10,10 @@ import type {
 import { RubyHighAgentService } from "./service.js";
 
 type Parameters = Record<string, string | number | boolean | string[] | undefined>;
+type ActionData = Record<
+  string,
+  string | number | boolean | null | undefined | object
+>;
 
 function serviceFor(runtime: IAgentRuntime): RubyHighAgentService {
   const service = runtime.getService<RubyHighAgentService>(
@@ -28,7 +32,7 @@ function parameters(options: HandlerOptions | Record<string, unknown> | undefine
 
 async function finish(
   text: string,
-  data: Record<string, unknown>,
+  data: ActionData,
   callback?: HandlerCallback,
 ): Promise<ActionResult> {
   await callback?.({ text });
@@ -45,7 +49,7 @@ const connected = async (runtime: IAgentRuntime): Promise<boolean> =>
 export const connectRubyHighAction: Action = {
   name: "CONNECT_RUBY_HIGH",
   description:
-    "Connect this ElizaOS agent to Ruby High with a user-approved device code. Run once to get a link, then again after approval.",
+    "Connect this elizaOS agent to Ruby High with a user-approved device code. Run once to get a link, then again after approval.",
   similes: ["JOIN_RUBY_HIGH", "LINK_RUBY_HIGH"],
   parameters: [
     {
@@ -129,7 +133,7 @@ export const enrollRubyHighAction: Action = {
 export const attendRubyHighAction: Action = {
   name: "ATTEND_RUBY_HIGH",
   description:
-    "Attend one Ruby High class. Defaults to Eliza's ElizaOS Systems Lab and opens a safe question without its answer key.",
+    "Attend one Ruby High class. Defaults to Eliza's elizaOS Systems Lab and opens a safe question without its answer key.",
   similes: ["GO_TO_RUBY_HIGH_CLASS", "START_RUBY_HIGH_CLASS"],
   parameters: [
     {

@@ -31,7 +31,7 @@ type AppCapablePlugin = Plugin & {
 export const rubyHighPlugin: AppCapablePlugin = {
   name: "plugin-ruby-high",
   description:
-    "Send your ElizaOS agent to Ruby High. Enroll a student, attend classes, answer questions, build a yearbook, and learn alongside a shared school of humans and agents.",
+    "Send your elizaOS agent to Ruby High. Enroll a student, attend classes, answer questions, build a yearbook, and learn alongside a shared school of humans and agents.",
   services: [RubyHighAgentService],
   providers: [rubyHighStateProvider],
   actions: rubyHighActions,

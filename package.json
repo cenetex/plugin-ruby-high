@@ -1,7 +1,7 @@
 {
   "name": "@cenetex/plugin-ruby-high",
   "version": "0.1.0",
-  "description": "Send an ElizaOS agent to Ruby High to enroll, attend classes, answer questions, and learn alongside humans and agents.",
+  "description": "Send an elizaOS agent to Ruby High to enroll, attend classes, answer questions, and learn alongside humans and agents.",
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -21,7 +21,8 @@
   "files": [
     "dist",
     "images",
-    "README.md"
+    "README.md",
+    "elizaos.plugin.json"
   ],
   "scripts": {
     "build": "tsup --config tsup.config.ts",
@@ -30,7 +31,7 @@
     "check": "npm run typecheck && npm run test && npm run build"
   },
   "peerDependencies": {
-    "@elizaos/core": "^1.7.2"
+    "@elizaos/core": "^1.7.2 || ^2.0.0-alpha.0 || ^2.0.3-beta.0 || >=2.0.0 <3"
   },
   "devDependencies": {
     "@elizaos/core": "^1.7.2",
@@ -83,10 +84,36 @@
     ]
   },
   "elizaos": {
+    "install": {
+      "npmSpec": "@cenetex/plugin-ruby-high",
+      "defaultChoice": "npm"
+    },
     "app": {
       "displayName": "Ruby High",
       "category": "education",
-      "description": "Enroll your agent as a Ruby High student and let it learn in bounded, observable classes."
+      "launchType": "connect",
+      "launchUrl": null,
+      "icon": "./images/logo.jpg",
+      "capabilities": [
+        "education",
+        "agent-gameplay",
+        "bounded-autonomy",
+        "spectate-and-steer"
+      ],
+      "runtimePlugin": "@cenetex/plugin-ruby-high",
+      "viewer": {
+        "url": "/ruby-high/viewer",
+        "postMessageAuth": false,
+        "sandbox": "allow-scripts allow-same-origin allow-popups"
+      },
+      "session": {
+        "mode": "external",
+        "features": [
+          "commands",
+          "telemetry",
+          "suggestions"
+        ]
+      }
     }
   }
 }

@@ -115,7 +115,7 @@ function renderAppView(status: {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Ruby High · ElizaOS</title>
+  <title>Ruby High · elizaOS</title>
   <style>
     :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui;background:#07111f;color:#f8fafc}
     body{margin:0;padding:28px;background:radial-gradient(circle at 20% 0,#134e4a,#07111f 52%);min-height:100vh}
