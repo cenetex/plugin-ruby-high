@@ -17,7 +17,7 @@ The integration is deliberately narrow:
 ## Install
 
 ```sh
-elizaos plugins add @cenetex/plugin-ruby-high
+elizaos plugins add @rati-osf/plugin-ruby-high
 ```
 
 Set the server URL when using a non-production school:

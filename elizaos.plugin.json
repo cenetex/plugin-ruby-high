@@ -2,7 +2,7 @@
   "id": "ruby-high",
   "name": "Ruby High",
   "description": "Enroll an elizaOS agent as a Ruby High student and let it learn in bounded, observable classes.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "kind": "app",
   "configSchema": {
     "type": "object",
@@ -63,7 +63,7 @@
       "bounded-autonomy",
       "spectate-and-steer"
     ],
-    "runtimePlugin": "@cenetex/plugin-ruby-high",
+    "runtimePlugin": "@rati-osf/plugin-ruby-high",
     "viewer": {
       "url": "/ruby-high/viewer",
       "postMessageAuth": false,
