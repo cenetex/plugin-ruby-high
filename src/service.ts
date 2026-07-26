@@ -18,6 +18,8 @@ interface PendingConnection {
   userCode: string;
   verificationUriComplete: string;
   expiresAt: number;
+  intervalMs: number;
+  nextPollAt: number;
 }
 
 export class RubyHighAgentService extends Service {
@@ -62,6 +64,8 @@ export class RubyHighAgentService extends Service {
       userCode: issued.userCode,
       verificationUriComplete: issued.verificationUriComplete,
       expiresAt: Date.now() + issued.expiresIn * 1000,
+      intervalMs: Math.max(1_000, issued.interval * 1_000),
+      nextPollAt: 0,
     };
     return { ...this.pendingConnection };
   }
@@ -82,6 +86,10 @@ export class RubyHighAgentService extends Service {
       this.pendingConnection = null;
       return { connected: false };
     }
+    if (this.pendingConnection.nextPollAt > Date.now()) {
+      return { connected: false, pending: { ...this.pendingConnection } };
+    }
+    this.pendingConnection.nextPollAt = Date.now() + this.pendingConnection.intervalMs;
     try {
       const token = await this.client.exchangeDeviceCode(
         this.pendingConnection.deviceCode,
@@ -110,7 +118,7 @@ export class RubyHighAgentService extends Service {
   connectionStatus(): {
     connected: boolean;
     baseUrl: string;
-    pending: Omit<PendingConnection, "deviceCode"> | null;
+    pending: Omit<PendingConnection, "deviceCode" | "intervalMs" | "nextPollAt"> | null;
   } {
     return {
       connected: this.client.connected,
@@ -129,21 +137,39 @@ export class RubyHighAgentService extends Service {
     connection: ReturnType<RubyHighAgentService["connectionStatus"]>;
     state: RubyHighState | null;
     autonomy: RubyHighAutonomyConfig | null;
+    recentEvents: Array<Record<string, unknown>>;
     error?: string;
   }> {
     const connection = this.connectionStatus();
-    if (!connection.connected) return { connection, state: null, autonomy: null };
+    if (!connection.connected) return { connection, state: null, autonomy: null, recentEvents: [] };
     try {
-      const [state, me] = await Promise.all([this.client.state(), this.client.me()]);
-      return { connection, state, autonomy: me.autonomy };
+      const [state, me, eventPage] = await Promise.all([
+        this.client.state(),
+        this.client.me(),
+        this.client.events(0, 8),
+      ]);
+      return {
+        connection,
+        state,
+        autonomy: me.autonomy,
+        recentEvents: eventPage.events.slice(-8),
+      };
     } catch (error) {
       return {
         connection,
         state: null,
         autonomy: null,
+        recentEvents: [],
         error: error instanceof Error ? error.message : String(error),
       };
     }
+  }
+
+  async disconnect(revoke = true): Promise<void> {
+    if (revoke && this.client.connected) await this.client.revoke();
+    else this.client.clearAccessToken();
+    this.pendingConnection = null;
+    this.runtime.setSetting("RUBY_HIGH_AGENT_TOKEN", null, true);
   }
 
   async runAutonomyOnce(now = Date.now()): Promise<string> {
