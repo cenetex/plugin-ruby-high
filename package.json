@@ -1,5 +1,6 @@
 {
   "name": "@rati-osf/plugin-ruby-high",
+  "npmPackage": "@rati-osf/plugin-ruby-high",
   "version": "0.1.1",
   "description": "Send an elizaOS agent to Ruby High to enroll, attend classes, answer questions, and learn alongside humans and agents.",
   "type": "module",
@@ -20,7 +21,8 @@
   },
   "files": [
     "dist",
-    "images",
+    "images/logo.jpg",
+    "images/banner.jpg",
     "README.md",
     "elizaos.plugin.json"
   ],
@@ -28,7 +30,8 @@
     "build": "tsup --config tsup.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest --run",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "check": "npm run typecheck && npm run test && npm run build",
+    "test:integration": "npm run build && node scripts/integration-smoke.mjs"
   },
   "peerDependencies": {
     "@elizaos/core": "^1.7.2 || ^2.0.0-alpha.0 || ^2.0.3-beta.0 || >=2.0.0 <3"
@@ -42,7 +45,10 @@
   "publishConfig": {
     "access": "public"
   },
-  "repository": "github:cenetex/plugin-ruby-high",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cenetex/plugin-ruby-high.git"
+  },
   "license": "MIT",
   "keywords": [
     "plugin",
@@ -74,7 +80,8 @@
       "CHANGE_RUBY_HIGH_CLASS",
       "CHECK_RUBY_HIGH_PROGRESS",
       "SET_RUBY_HIGH_PUBLIC_PRESENCE",
-      "CONFIGURE_RUBY_HIGH_AUTONOMY"
+      "CONFIGURE_RUBY_HIGH_AUTONOMY",
+      "DISCONNECT_RUBY_HIGH"
     ],
     "providers": [
       "RUBY_HIGH_STATE"

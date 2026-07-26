@@ -3,6 +3,8 @@ export interface RubyHighClientOptions {
   accessToken?: string;
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
+  maxRetries?: number;
+  sleep?: (milliseconds: number) => Promise<void>;
 }
 
 export interface RubyHighAutonomyConfig {
@@ -61,6 +63,7 @@ export interface RubyHighState {
     description: string;
   } | null;
   autonomy: RubyHighAutonomyConfig;
+  nextActions: string[];
   [key: string]: unknown;
 }
 
@@ -89,12 +92,17 @@ export class RubyHighClient {
   private accessToken: string | null;
   private readonly fetcher: typeof globalThis.fetch;
   private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly sleep: (milliseconds: number) => Promise<void>;
 
   constructor(options: RubyHighClientOptions) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
     this.accessToken = cleanToken(options.accessToken);
     this.fetcher = options.fetch ?? globalThis.fetch;
     this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.maxRetries = Math.max(0, Math.min(2, options.maxRetries ?? 2));
+    this.sleep = options.sleep ?? ((milliseconds) =>
+      new Promise((resolve) => setTimeout(resolve, milliseconds)));
   }
 
   get connected(): boolean {
@@ -225,6 +233,14 @@ export class RubyHighClient {
     };
   }
 
+  async revoke(): Promise<void> {
+    await this.request<{ ok: true; revoked: true }>("/revoke", {
+      method: "POST",
+      body: {},
+    });
+    this.clearAccessToken();
+  }
+
   events(after = 0, limit = 50): Promise<{
     ok: true;
     events: Array<Record<string, unknown>>;
@@ -251,38 +267,77 @@ export class RubyHighClient {
         "not_connected",
       );
     }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
-    try {
-      const response = await this.fetcher(`${this.baseUrl}/api/apps/ruby-high/agent/v1${path}`, {
-        method: options.method ?? "GET",
-        headers: {
-          Accept: "application/json",
-          ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
-          ...(options.authenticated === false || !this.accessToken
-            ? {}
-            : { Authorization: `Bearer ${this.accessToken}` }),
-        },
-        ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-        signal: controller.signal,
-      });
-      const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
-      if (!response.ok) {
-        const code =
-          typeof payload.error === "string" ? payload.error : `http_${response.status}`;
-        const message =
-          typeof payload.message === "string"
-            ? payload.message
-            : typeof payload.error === "string"
-              ? payload.error
-              : `Ruby High request failed (${response.status}).`;
-        throw new RubyHighApiError(message, response.status, code, payload);
+    const method = options.method ?? "GET";
+    const canRetry = method === "GET" || hasRequestId(options.body);
+    for (let attempt = 0; ; attempt += 1) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+      try {
+        const response = await this.fetcher(`${this.baseUrl}/api/apps/ruby-high/agent/v1${path}`, {
+          method,
+          headers: {
+            Accept: "application/json",
+            ...(options.body !== undefined ? { "Content-Type": "application/json" } : {}),
+            ...(options.authenticated === false || !this.accessToken
+              ? {}
+              : { Authorization: `Bearer ${this.accessToken}` }),
+          },
+          ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+          signal: controller.signal,
+        });
+        const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+        if (!response.ok) {
+          if (
+            canRetry
+            && attempt < this.maxRetries
+            && [429, 502, 503, 504].includes(response.status)
+          ) {
+            await this.sleep(retryDelay(response, attempt));
+            continue;
+          }
+          const code =
+            typeof payload.error === "string" ? payload.error : `http_${response.status}`;
+          const message =
+            typeof payload.message === "string"
+              ? payload.message
+              : typeof payload.error === "string"
+                ? payload.error
+                : `Ruby High request failed (${response.status}).`;
+          throw new RubyHighApiError(message, response.status, code, payload);
+        }
+        return payload as T;
+      } catch (error) {
+        if (
+          canRetry
+          && attempt < this.maxRetries
+          && !(error instanceof RubyHighApiError)
+        ) {
+          await this.sleep(Math.min(2_000, 150 * 2 ** attempt));
+          continue;
+        }
+        throw error;
+      } finally {
+        clearTimeout(timeout);
       }
-      return payload as T;
-    } finally {
-      clearTimeout(timeout);
     }
   }
+}
+
+function hasRequestId(value: unknown): boolean {
+  return !!(
+    value
+    && typeof value === "object"
+    && !Array.isArray(value)
+    && typeof (value as { requestId?: unknown }).requestId === "string"
+  );
+}
+
+function retryDelay(response: Response, attempt: number): number {
+  const retryAfterSeconds = Number(response.headers.get("Retry-After"));
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    return Math.min(2_000, Math.max(50, retryAfterSeconds * 1_000));
+  }
+  return Math.min(2_000, 150 * 2 ** attempt);
 }
 
 function normalizeBaseUrl(value: string): string {

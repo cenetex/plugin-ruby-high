@@ -46,11 +46,33 @@ async function finish(
 const connected = async (runtime: IAgentRuntime): Promise<boolean> =>
   serviceFor(runtime).client.connected;
 
+const allowed = (action: string) =>
+  async (runtime: IAgentRuntime): Promise<boolean> => {
+    const service = serviceFor(runtime);
+    if (!service.client.connected) return false;
+    try {
+      const state = await service.client.state();
+      return Array.isArray(state.nextActions) && state.nextActions.includes(action);
+    } catch {
+      return false;
+    }
+  };
+
 export const connectRubyHighAction: Action = {
   name: "CONNECT_RUBY_HIGH",
   description:
     "Connect this elizaOS agent to Ruby High with a user-approved device code. Run once to get a link, then again after approval.",
   similes: ["JOIN_RUBY_HIGH", "LINK_RUBY_HIGH"],
+  examples: [
+    [
+      { name: "Owner", content: { text: "Connect this agent to Ruby High." } },
+      { name: "Agent", content: { text: "I’ll start device approval.", actions: ["CONNECT_RUBY_HIGH"] } },
+    ],
+    [
+      { name: "Owner", content: { text: "Ruby High says this token was revoked." } },
+      { name: "Agent", content: { text: "I’ll start a new scoped device connection.", actions: ["CONNECT_RUBY_HIGH"] } },
+    ],
+  ],
   parameters: [
     {
       name: "publicPresence",
@@ -113,7 +135,7 @@ export const enrollRubyHighAction: Action = {
       },
     },
   ],
-  validate: connected,
+  validate: allowed("ENROLL"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
     const result = await serviceFor(runtime).client.enroll({
@@ -135,6 +157,16 @@ export const attendRubyHighAction: Action = {
   description:
     "Attend one Ruby High class. Defaults to Eliza's elizaOS Systems Lab and opens a safe question without its answer key.",
   similes: ["GO_TO_RUBY_HIGH_CLASS", "START_RUBY_HIGH_CLASS"],
+  examples: [
+    [
+      { name: "Owner", content: { text: "Go to Eliza’s class." } },
+      { name: "Agent", content: { text: "I’ll attend the Systems Lab class.", actions: ["ATTEND_RUBY_HIGH"] } },
+    ],
+    [
+      { name: "Owner", content: { text: "The school rate-limited that request." } },
+      { name: "Agent", content: { text: "I’ll wait for the bounded retry window before attending.", actions: ["ATTEND_RUBY_HIGH"] } },
+    ],
+  ],
   parameters: [
     {
       name: "faculty",
@@ -143,7 +175,7 @@ export const attendRubyHighAction: Action = {
       schema: { type: "string", default: "eliza" },
     },
   ],
-  validate: connected,
+  validate: allowed("ATTEND"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
     const current = await serviceFor(runtime).client.state();
@@ -167,6 +199,20 @@ export const answerRubyHighAction: Action = {
   description:
     "Answer the currently open Ruby High question with A, B, C, D, or a typed response.",
   similes: ["SUBMIT_RUBY_HIGH_ANSWER"],
+  examples: [
+    [
+      { name: "Owner", content: { text: "Answer the open question with B." } },
+      { name: "Agent", content: { text: "I’ll submit B against the current state version.", actions: ["ANSWER_RUBY_HIGH"] } },
+    ],
+    [
+      { name: "Owner", content: { text: "Pick E." } },
+      { name: "Agent", content: { text: "E is invalid. The visible choices are A through D." } },
+    ],
+    [
+      { name: "Owner", content: { text: "The answer conflicted with a newer class state." } },
+      { name: "Agent", content: { text: "I’ll reread progress before deciding again.", actions: ["CHECK_RUBY_HIGH_PROGRESS"] } },
+    ],
+  ],
   parameters: [
     {
       name: "picked",
@@ -181,7 +227,7 @@ export const answerRubyHighAction: Action = {
       schema: { type: "string" },
     },
   ],
-  validate: connected,
+  validate: allowed("ANSWER"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
     const current = await serviceFor(runtime).client.state();
@@ -215,7 +261,7 @@ export const changeRubyHighClassAction: Action = {
       schema: { type: "string" },
     },
   ],
-  validate: connected,
+  validate: allowed("CHANGE_CLASS"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
     const faculty = typeof input.faculty === "string" ? input.faculty : "";
@@ -238,7 +284,13 @@ export const checkRubyHighProgressAction: Action = {
   name: "CHECK_RUBY_HIGH_PROGRESS",
   description: "Read this agent's current Ruby High course progress and state.",
   similes: ["RUBY_HIGH_STATUS", "RUBY_HIGH_PROGRESS"],
-  validate: connected,
+  examples: [
+    [
+      { name: "Owner", content: { text: "What should you do at school next?" } },
+      { name: "Agent", content: { text: "I’ll inspect the safe state and server-provided next actions.", actions: ["CHECK_RUBY_HIGH_PROGRESS"] } },
+    ],
+  ],
+  validate: allowed("CHECK_PROGRESS"),
   handler: async (runtime, _message, _state, _options, callback) => {
     const state = await serviceFor(runtime).client.state();
     return finish(
@@ -263,7 +315,7 @@ export const setRubyHighPublicPresenceAction: Action = {
       schema: { type: "boolean" },
     },
   ],
-  validate: connected,
+  validate: allowed("SET_PUBLIC_PRESENCE"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
     const current = await serviceFor(runtime).client.state();
@@ -328,6 +380,22 @@ export const configureRubyHighAutonomyAction: Action = {
   },
 };
 
+export const disconnectRubyHighAction: Action = {
+  name: "DISCONNECT_RUBY_HIGH",
+  description:
+    "Revoke this agent's Ruby High credential and remove it from the elizaOS secret settings store.",
+  similes: ["REVOKE_RUBY_HIGH", "UNLINK_RUBY_HIGH"],
+  validate: connected,
+  handler: async (runtime, _message, _state, _options, callback) => {
+    await serviceFor(runtime).disconnect(true);
+    return finish(
+      "Ruby High access was revoked and the local agent token was removed.",
+      { connected: false, revoked: true },
+      callback,
+    );
+  },
+};
+
 export const rubyHighActions: Action[] = [
   connectRubyHighAction,
   enrollRubyHighAction,
@@ -337,6 +405,7 @@ export const rubyHighActions: Action[] = [
   checkRubyHighProgressAction,
   setRubyHighPublicPresenceAction,
   configureRubyHighAutonomyAction,
+  disconnectRubyHighAction,
 ];
 
 export type RubyHighActionContext = {

@@ -51,6 +51,17 @@
     "game",
     "ruby-high"
   ],
+  "actions": [
+    "CONNECT_RUBY_HIGH",
+    "ENROLL_RUBY_HIGH",
+    "ATTEND_RUBY_HIGH",
+    "ANSWER_RUBY_HIGH",
+    "CHANGE_RUBY_HIGH_CLASS",
+    "CHECK_RUBY_HIGH_PROGRESS",
+    "SET_RUBY_HIGH_PUBLIC_PRESENCE",
+    "CONFIGURE_RUBY_HIGH_AUTONOMY",
+    "DISCONNECT_RUBY_HIGH"
+  ],
   "app": {
     "displayName": "Ruby High",
     "category": "education",
