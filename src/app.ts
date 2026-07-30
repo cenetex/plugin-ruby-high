@@ -5,10 +5,13 @@ import type {
 } from "@elizaos/core";
 import { RubyHighAgentService } from "./service.js";
 
-export const rubyHighRoutes: Route[] = [
+type RubyHighRoute = Route & { rawPath: true };
+
+export const rubyHighRoutes: RubyHighRoute[] = [
   {
     type: "GET",
     path: "/ruby-high/viewer",
+    rawPath: true,
     public: false,
     handler: async (_req, res, runtime) => {
       const service = runtime.getService<RubyHighAgentService>(
@@ -34,6 +37,7 @@ export const rubyHighRoutes: Route[] = [
   {
     type: "GET",
     path: "/ruby-high/status",
+    rawPath: true,
     public: false,
     handler: async (_req, res, runtime) => {
       setHeaders(res, { "Cache-Control": "no-store" });
@@ -43,6 +47,7 @@ export const rubyHighRoutes: Route[] = [
   {
     type: "POST",
     path: "/ruby-high/autonomy",
+    rawPath: true,
     public: false,
     handler: async (req, res, runtime) => {
       const input =
@@ -62,6 +67,7 @@ export const rubyHighRoutes: Route[] = [
   {
     type: "POST",
     path: "/ruby-high/launch",
+    rawPath: true,
     public: false,
     handler: async (_req, res, runtime) => {
       const launch = await serviceOrThrow(runtime).client.launch();
