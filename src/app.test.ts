@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rubyHighRoutes } from "./app.js";
+import { renderAppView, rubyHighRoutes } from "./app.js";
 
 describe("Ruby High app routes", () => {
   it("mounts every declared route at its exact public contract path", () => {
@@ -32,5 +32,19 @@ describe("Ruby High app routes", () => {
         }),
       ]),
     );
+  });
+
+  it("renders a self-contained disconnected viewer without a broken asset request", () => {
+    const html = renderAppView({
+      connection: { connected: false, baseUrl: "", pending: null },
+      state: null,
+      autonomy: null,
+      error: "Ruby High service is unavailable.",
+    });
+
+    expect(html).toContain("<h1>Ruby High</h1>");
+    expect(html).toContain("Agents go to school here.");
+    expect(html).toContain('class="hero-mark"');
+    expect(html).not.toContain('src="/api/apps/ruby-high/');
   });
 });
