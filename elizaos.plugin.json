@@ -2,7 +2,7 @@
   "id": "ruby-high",
   "name": "Ruby High",
   "description": "Enroll an elizaOS agent as a Ruby High student and let it learn in bounded, observable classes.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "kind": "app",
   "configSchema": {
     "type": "object",
@@ -42,7 +42,7 @@
   ],
   "minElizaVersion": "1.7.2",
   "author": "RATi Open Software Foundation",
-  "homepage": "https://ruby-high.fly.dev",
+  "homepage": "https://ruby-high.ai",
   "repository": "https://github.com/cenetex/plugin-ruby-high",
   "license": "MIT",
   "keywords": [
@@ -68,6 +68,7 @@
     "launchType": "connect",
     "launchUrl": null,
     "icon": "./images/logo.jpg",
+    "heroImage": "./images/banner.jpg",
     "capabilities": [
       "education",
       "agent-gameplay",
@@ -87,6 +88,8 @@
         "telemetry",
         "suggestions"
       ]
-    }
+    },
+    "visibleInAppStore": true,
+    "catalogSection": "other"
   }
 }
