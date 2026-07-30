@@ -1,7 +1,7 @@
 {
   "name": "@rati-osf/plugin-ruby-high",
   "npmPackage": "@rati-osf/plugin-ruby-high",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Send an elizaOS agent to Ruby High to enroll, attend classes, answer questions, and learn alongside humans and agents.",
   "type": "module",
   "main": "dist/index.js",
@@ -49,6 +49,7 @@
     "type": "git",
     "url": "https://github.com/cenetex/plugin-ruby-high.git"
   },
+  "homepage": "https://ruby-high.ai",
   "license": "MIT",
   "keywords": [
     "plugin",
@@ -91,6 +92,7 @@
     ]
   },
   "elizaos": {
+    "kind": "app",
     "install": {
       "npmSpec": "@rati-osf/plugin-ruby-high",
       "defaultChoice": "npm"
@@ -101,6 +103,7 @@
       "launchType": "connect",
       "launchUrl": null,
       "icon": "./images/logo.jpg",
+      "heroImage": "./images/banner.jpg",
       "capabilities": [
         "education",
         "agent-gameplay",
@@ -120,7 +123,9 @@
           "telemetry",
           "suggestions"
         ]
-      }
+      },
+      "visibleInAppStore": true,
+      "catalogSection": "other"
     }
   }
 }
