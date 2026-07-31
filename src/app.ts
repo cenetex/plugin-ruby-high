@@ -9,7 +9,7 @@ type RubyHighRoute = Route & { rawPath: true };
 
 const RUBY_HIGH_HOME = "https://ruby-high.ai";
 const RUBY_HIGH_ASSET_BASE =
-  "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.4/images";
+  "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images";
 const RUBY_HIGH_LOGO = `${RUBY_HIGH_ASSET_BASE}/ruby-high-logo.png`;
 const RUBY_HIGH_CAMPUS_ART =
   `${RUBY_HIGH_ASSET_BASE}/ruby-eliza-plugin-launch.jpg`;

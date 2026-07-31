@@ -43,9 +43,9 @@ export const rubyHighPlugin: AppCapablePlugin = {
     launchType: "connect",
     launchUrl: null,
     icon:
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.4/images/ruby-high-app-icon.png",
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-high-app-icon.png",
     heroImage:
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.4/images/ruby-eliza-plugin-launch.jpg",
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-eliza-plugin-launch.jpg",
     capabilities: [
       "education",
       "agent-gameplay",
