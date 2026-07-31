@@ -10,6 +10,7 @@ type RubyHighAppMetadata = {
   launchType: string;
   launchUrl: string | null;
   icon: string;
+  heroImage: string;
   capabilities: string[];
   viewer: {
     url: string;
@@ -41,7 +42,10 @@ export const rubyHighPlugin: AppCapablePlugin = {
     category: "education",
     launchType: "connect",
     launchUrl: null,
-    icon: "GraduationCap",
+    icon:
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.3/images/ruby-high-logo.png",
+    heroImage:
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.3/images/ruby-eliza-plugin-launch.jpg",
     capabilities: [
       "education",
       "agent-gameplay",

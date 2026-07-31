@@ -27,7 +27,7 @@ release. For local development, install from a checkout or packed tarball:
 elizaos plugins add /path/to/plugin-ruby-high
 npm run build
 npm pack
-elizaos plugins add ./rati-osf-plugin-ruby-high-0.1.2.tgz
+elizaos plugins add ./rati-osf-plugin-ruby-high-0.1.3.tgz
 ```
 
 Set the server URL only when using a non-production school:

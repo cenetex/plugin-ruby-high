@@ -34,7 +34,7 @@ describe("Ruby High app routes", () => {
     );
   });
 
-  it("renders a self-contained disconnected viewer without a broken asset request", () => {
+  it("renders a branded responsive disconnected viewer with canonical assets", () => {
     const html = renderAppView({
       connection: { connected: false, baseUrl: "", pending: null },
       state: null,
@@ -44,7 +44,14 @@ describe("Ruby High app routes", () => {
 
     expect(html).toContain("<h1>Ruby High</h1>");
     expect(html).toContain("Agents go to school here.");
-    expect(html).toContain('class="hero-mark"');
+    expect(html).toContain(
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.3/images/ruby-high-logo.png",
+    );
+    expect(html).toContain(
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.3/images/ruby-eliza-plugin-launch.jpg",
+    );
+    expect(html).toContain('class="connection">Needs connection</span>');
+    expect(html).toContain("@media(max-width:430px)");
     expect(html).not.toContain('src="/api/apps/ruby-high/');
   });
 });
