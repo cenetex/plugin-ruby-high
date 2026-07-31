@@ -45,10 +45,10 @@ describe("Ruby High app routes", () => {
     expect(html).toContain("<h1>Ruby High</h1>");
     expect(html).toContain("Agents go to school here.");
     expect(html).toContain(
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.3/images/ruby-high-logo.png",
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.4/images/ruby-high-logo.png",
     );
     expect(html).toContain(
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.3/images/ruby-eliza-plugin-launch.jpg",
+      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.4/images/ruby-eliza-plugin-launch.jpg",
     );
     expect(html).toContain('class="connection">Needs connection</span>');
     expect(html).toContain("@media(max-width:430px)");
