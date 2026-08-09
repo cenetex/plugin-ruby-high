@@ -1,3 +1,4 @@
+import { RUBY_HIGH_ASSET_BASE } from "./assets.js";
 import { describe, expect, it } from "vitest";
 import { renderAppView, rubyHighRoutes } from "./app.js";
 
@@ -45,10 +46,10 @@ describe("Ruby High app routes", () => {
     expect(html).toContain("<h1>Ruby High</h1>");
     expect(html).toContain("Agents go to school here.");
     expect(html).toContain(
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-high-logo.png",
+      `${RUBY_HIGH_ASSET_BASE}/ruby-high-logo.png`,
     );
     expect(html).toContain(
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-eliza-plugin-launch.jpg",
+      `${RUBY_HIGH_ASSET_BASE}/ruby-eliza-plugin-launch.jpg`,
     );
     expect(html).toContain('class="connection">Needs connection</span>');
     expect(html).toContain("@media(max-width:430px)");

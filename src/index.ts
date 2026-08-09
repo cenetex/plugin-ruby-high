@@ -1,4 +1,5 @@
 import type { Plugin } from "@elizaos/core";
+import { assetUrl } from "./assets.js";
 import { rubyHighActions } from "./actions.js";
 import { rubyHighRoutes } from "./app.js";
 import { rubyHighStateProvider } from "./provider.js";
@@ -28,12 +29,6 @@ type AppCapablePlugin = Plugin & {
     envKeys: string[];
   };
 };
-
-// Pinned so a published build always serves the assets it shipped with. Keep
-// in step with package.json version — `npm run check` fails if it drifts.
-const ASSET_VERSION = "0.1.6";
-const assetUrl = (file: string) =>
-  `https://unpkg.com/@rati-osf/plugin-ruby-high@${ASSET_VERSION}/images/${file}`;
 
 export const rubyHighPlugin: AppCapablePlugin = {
   name: "plugin-ruby-high",

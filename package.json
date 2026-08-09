@@ -33,8 +33,9 @@
     "build": "tsup --config tsup.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest --run",
-    "check": "npm run typecheck && node scripts/check-asset-version.mjs && npm run test && npm run build",
-    "test:integration": "npm run build && node scripts/integration-smoke.mjs"
+    "check": "npm run typecheck && npm run test && npm run build && node scripts/check-asset-version.mjs",
+    "test:integration": "npm run build && node scripts/integration-smoke.mjs",
+    "prepublishOnly": "npm run check"
   },
   "peerDependencies": {
     "@elizaos/core": "^1.7.2 || ^2.0.0-alpha.0 || ^2.0.3-beta.0 || >=2.0.0 <3"
