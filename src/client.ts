@@ -5,6 +5,12 @@ export interface RubyHighClientOptions {
   timeoutMs?: number;
   maxRetries?: number;
   sleep?: (milliseconds: number) => Promise<void>;
+  /**
+   * Called after any successful request that can change server-side state, so
+   * callers holding a cached view can drop it. Every mutation is a non-GET, so
+   * hooking here keeps new endpoints correct by default.
+   */
+  onMutate?: () => void;
 }
 
 export interface RubyHighAutonomyConfig {
@@ -94,6 +100,7 @@ export class RubyHighClient {
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly sleep: (milliseconds: number) => Promise<void>;
+  private readonly onMutate: (() => void) | null;
 
   constructor(options: RubyHighClientOptions) {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
@@ -103,6 +110,7 @@ export class RubyHighClient {
     this.maxRetries = Math.max(0, Math.min(2, options.maxRetries ?? 2));
     this.sleep = options.sleep ?? ((milliseconds) =>
       new Promise((resolve) => setTimeout(resolve, milliseconds)));
+    this.onMutate = options.onMutate ?? null;
   }
 
   get connected(): boolean {
@@ -171,6 +179,11 @@ export class RubyHighClient {
     return response.state;
   }
 
+  /**
+   * `ref` is aggregate channel attribution for where this agent came from —
+   * the elizaOS app store, a campaign, a direct install. It is never
+   * per-user identifying. Omitted, the server attributes the elizaOS channel.
+   */
   async enroll(
     input: {
       name?: string;
@@ -178,6 +191,7 @@ export class RubyHighClient {
       arcAnswer?: string;
       personality?: string;
       flavorQuote?: string;
+      ref?: string;
     } = {},
     requestId = createRequestId("enroll"),
   ): Promise<RubyHighActionResponse> {
@@ -305,6 +319,7 @@ export class RubyHighClient {
                 : `Ruby High request failed (${response.status}).`;
           throw new RubyHighApiError(message, response.status, code, payload);
         }
+        if (method !== "GET") this.onMutate?.();
         return payload as T;
       } catch (error) {
         if (

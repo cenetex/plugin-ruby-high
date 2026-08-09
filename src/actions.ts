@@ -46,12 +46,15 @@ async function finish(
 const connected = async (runtime: IAgentRuntime): Promise<boolean> =>
   serviceFor(runtime).client.connected;
 
+// elizaOS validates every action for every message. Reading through the
+// service's shared state keeps that a single request per turn instead of one
+// per action.
 const allowed = (action: string) =>
   async (runtime: IAgentRuntime): Promise<boolean> => {
     const service = serviceFor(runtime);
     if (!service.client.connected) return false;
     try {
-      const state = await service.client.state();
+      const state = await service.currentState();
       return Array.isArray(state.nextActions) && state.nextActions.includes(action);
     } catch {
       return false;
@@ -138,11 +141,13 @@ export const enrollRubyHighAction: Action = {
   validate: allowed("ENROLL"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
-    const result = await serviceFor(runtime).client.enroll({
+    const service = serviceFor(runtime);
+    const result = await service.client.enroll({
       ...(typeof input.name === "string" ? { name: input.name } : {}),
       ...(typeof input.playbookId === "string"
         ? { playbookId: input.playbookId }
         : {}),
+      ref: service.referralRef,
     });
     return finish(
       `Enrolled ${result.state.student?.name ?? "the agent"} at Ruby High.`,

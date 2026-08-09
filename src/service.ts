@@ -11,7 +11,27 @@ import {
 } from "./client.js";
 
 const DEFAULT_RUBY_HIGH_URL = "https://ruby-high.fly.dev";
+
+/**
+ * How often the local timer wakes. A tick is almost always free: it returns
+ * without touching the network unless the server's own schedule says a run is
+ * due. Ruby High scales to zero when idle, so an unconditional poll on every
+ * tick would hold the server awake for every connected agent and defeat that.
+ */
 const SCHEDULER_INTERVAL_MS = 30_000;
+
+/** Backoff applied when the server says autonomy is off. */
+const DISABLED_RECHECK_MS = 15 * 60_000;
+
+/** Ceiling on how long we defer to a server-provided nextRunAt. */
+const MAX_DEFER_MS = 60 * 60_000;
+
+/**
+ * Window in which a fetched state is reused. elizaOS validates every action and
+ * runs the provider for each incoming message; without this, one message costs
+ * one request per action plus three more for the provider.
+ */
+const STATE_CACHE_MS = 5_000;
 
 interface PendingConnection {
   deviceCode: string;
@@ -28,16 +48,34 @@ export class RubyHighAgentService extends Service {
     "Connects an elizaOS agent to Ruby High and runs bounded, opt-in classroom attendance.";
 
   readonly client: RubyHighClient;
+  /**
+   * Aggregate channel attribution sent with enrollment. Defaults to the
+   * elizaOS app channel; an operator can narrow it to a campaign. Never
+   * carries per-user data.
+   */
+  readonly referralRef: string;
   private pendingConnection: PendingConnection | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private autonomyRunning = false;
   private consecutiveAutonomyFailures = 0;
+  /** Earliest wall-clock time the scheduler may touch the network again. */
+  private nextCheckAt = 0;
+  private cachedState: { state: RubyHighState; expiresAt: number } | null = null;
+  /** Shared by callers that arrive while a read is already open. */
+  private inFlightState: Promise<RubyHighState> | null = null;
+  /** Bumped on every mutation so a read started beforehand cannot be stored. */
+  private stateGeneration = 0;
 
   constructor(runtime?: IAgentRuntime) {
     super(runtime);
     const baseUrl = setting(runtime, "RUBY_HIGH_URL") || DEFAULT_RUBY_HIGH_URL;
     const accessToken = setting(runtime, "RUBY_HIGH_AGENT_TOKEN") || undefined;
-    this.client = new RubyHighClient({ baseUrl, accessToken });
+    this.referralRef = normalizeRef(setting(runtime, "RUBY_HIGH_REF"));
+    this.client = new RubyHighClient({
+      baseUrl,
+      accessToken,
+      onMutate: () => this.invalidateState(),
+    });
   }
 
   static async start(runtime: IAgentRuntime): Promise<RubyHighAgentService> {
@@ -144,7 +182,7 @@ export class RubyHighAgentService extends Service {
     if (!connection.connected) return { connection, state: null, autonomy: null, recentEvents: [] };
     try {
       const [state, me, eventPage] = await Promise.all([
-        this.client.state(),
+        this.currentState(),
         this.client.me(),
         this.client.events(0, 8),
       ]);
@@ -176,9 +214,11 @@ export class RubyHighAgentService extends Service {
     if (this.autonomyRunning) return "duplicate-wake-suppressed";
     this.autonomyRunning = true;
     let stopReason = "completed";
+    let observedConfig: RubyHighAutonomyConfig | null = null;
     try {
       const me = await this.client.me();
       const config = me.autonomy;
+      observedConfig = config;
       if (!config.enabled) {
         stopReason = "disabled";
         return stopReason;
@@ -187,13 +227,14 @@ export class RubyHighAgentService extends Service {
         stopReason = "not-due";
         return stopReason;
       }
+      this.invalidateState();
 
       let actions = 0;
       let modelCalls = 0;
       let classes = 0;
       let state = await this.client.state();
       if (!state.student) {
-        const enrolled = await this.client.enroll();
+        const enrolled = await this.client.enroll({ ref: this.referralRef });
         state = enrolled.state;
         actions += 1;
       }
@@ -251,6 +292,15 @@ export class RubyHighAgentService extends Service {
       stopReason = `completed:${classes}-class:${actions}-actions:${modelCalls}-model-calls`;
       return stopReason;
     } catch (error) {
+      // A rejected credential never recovers by retrying. Drop it so the
+      // scheduler stops rather than polling a dead token forever.
+      if (isAuthFailure(error)) {
+        this.client.clearAccessToken();
+        this.invalidateState();
+        this.pendingConnection = null;
+        stopReason = `disconnected:${safeError(error)}`;
+        return stopReason;
+      }
       this.consecutiveAutonomyFailures += 1;
       stopReason = `error:${safeError(error)}`;
       if (this.consecutiveAutonomyFailures >= 3) {
@@ -260,15 +310,76 @@ export class RubyHighAgentService extends Service {
       return stopReason;
     } finally {
       this.autonomyRunning = false;
+      this.deferNextCheck(observedConfig, now);
       if (this.client.connected && stopReason !== "disabled" && stopReason !== "not-due") {
         await this.client.noteAutonomyRun(stopReason).catch(() => {});
       }
     }
   }
 
-  private async schedulerTick(): Promise<void> {
+  /**
+   * Wakes often but stays off the network. A tick only reaches Ruby High once
+   * the server's own schedule says a run is due, so an idle agent costs no
+   * requests and lets the server scale to zero.
+   */
+  private async schedulerTick(now = Date.now()): Promise<void> {
     if (!this.client.connected || this.autonomyRunning) return;
-    await this.runAutonomyOnce();
+    if (now < this.nextCheckAt) return;
+    await this.runAutonomyOnce(now);
+  }
+
+  /**
+   * Translate a run outcome into the next time we are allowed to call out.
+   * A server-supplied nextRunAt always wins; everything else backs off enough
+   * that a disabled or broken agent stops generating traffic.
+   */
+  private deferNextCheck(config: RubyHighAutonomyConfig | null, now: number): void {
+    if (config?.nextRunAt != null) {
+      const wait = Math.min(Math.max(config.nextRunAt - now, SCHEDULER_INTERVAL_MS), MAX_DEFER_MS);
+      this.nextCheckAt = now + wait;
+      return;
+    }
+    const intervalMs = config?.intervalMinutes != null
+      ? Math.max(1, config.intervalMinutes) * 60_000
+      : DISABLED_RECHECK_MS;
+    this.nextCheckAt = now + Math.min(
+      config?.enabled ? intervalMs : DISABLED_RECHECK_MS,
+      MAX_DEFER_MS,
+    );
+  }
+
+  /**
+   * State shared by action validators and the provider within a single message
+   * turn. Bypassed by anything that has just mutated state.
+   */
+  async currentState(now = Date.now()): Promise<RubyHighState> {
+    const cached = this.cachedState;
+    if (cached && cached.expiresAt > now) return cached.state;
+    // Validators run concurrently, so a plain cache would still let every
+    // action open its own request. Callers that arrive during an open read
+    // share it.
+    if (this.inFlightState) return this.inFlightState;
+    const generation = this.stateGeneration;
+    const request = this.client.state()
+      .then((state) => {
+        // Discard if a mutation landed while this read was open, otherwise a
+        // stale snapshot would be cached over fresher truth.
+        if (generation === this.stateGeneration) {
+          this.cachedState = { state, expiresAt: Date.now() + STATE_CACHE_MS };
+        }
+        return state;
+      })
+      .finally(() => {
+        this.inFlightState = null;
+      });
+    this.inFlightState = request;
+    return request;
+  }
+
+  /** Drop the shared state after any call that can change it. */
+  invalidateState(): void {
+    this.cachedState = null;
+    this.stateGeneration += 1;
   }
 }
 
@@ -286,6 +397,26 @@ function answerPrompt(state: RubyHighState): string {
 function setting(runtime: IAgentRuntime | undefined, name: string): string {
   const value = runtime?.getSetting?.(name);
   return typeof value === "string" ? value.trim() : "";
+}
+
+const DEFAULT_REF = "elizaos-plugin";
+
+/**
+ * Keep attribution to the same conservative shape the server accepts, so a
+ * misconfigured operator value degrades to the channel default rather than
+ * being silently dropped server-side.
+ */
+function normalizeRef(value: string): string {
+  const candidate = value.trim().slice(0, 120);
+  return /^[A-Za-z0-9._:-]+$/.test(candidate) ? candidate : DEFAULT_REF;
+}
+
+/** A credential the server has rejected: retrying cannot fix it. */
+function isAuthFailure(error: unknown): boolean {
+  if (!(error instanceof RubyHighApiError)) return false;
+  return error.status === 401
+    || error.code === "invalid_token"
+    || error.code === "not_connected";
 }
 
 function safeError(error: unknown): string {

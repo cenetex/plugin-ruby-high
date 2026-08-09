@@ -196,7 +196,129 @@ describe("RubyHighAgentService", () => {
       recentEvents: [{ type: "action.answer" }],
     });
   });
+  it("stays off the network until the server-scheduled run is due", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    const service = new RubyHighAgentService(runtime({ token: "agent-token" }));
+    const me = vi.spyOn(service.client, "me").mockResolvedValue({
+      ok: true,
+      agent: agentIdentity(),
+      autonomy: autonomy({ enabled: true, nextRunAt: 100_000 + 20 * 60_000 }),
+    });
+    vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
+    vi.spyOn(service.client, "state").mockResolvedValue(
+      { version: 1, student: { name: "A" }, question: { type: "essay" } } as never,
+    );
+
+    // First wake reaches the server and learns the schedule.
+    await service["schedulerTick"]();
+    expect(me).toHaveBeenCalledTimes(1);
+
+    // Subsequent local ticks must not produce traffic; Ruby High scales to
+    // zero and an idle agent has to let it.
+    for (let elapsed = 30_000; elapsed <= 10 * 60_000; elapsed += 30_000) {
+      await service["schedulerTick"](100_000 + elapsed);
+    }
+    expect(me).toHaveBeenCalledTimes(1);
+
+    // Once the server's own nextRunAt passes, it checks again.
+    await service["schedulerTick"](100_000 + 21 * 60_000);
+    expect(me).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it("backs off hard while autonomy is disabled", async () => {
+    const service = new RubyHighAgentService(runtime({ token: "agent-token" }));
+    const me = vi.spyOn(service.client, "me").mockResolvedValue({
+      ok: true,
+      agent: agentIdentity(),
+      autonomy: autonomy({ enabled: false }),
+    });
+
+    await service["schedulerTick"](0);
+    expect(me).toHaveBeenCalledTimes(1);
+    await service["schedulerTick"](60_000);
+    await service["schedulerTick"](5 * 60_000);
+    expect(me).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a rejected credential instead of polling it forever", async () => {
+    const service = new RubyHighAgentService(runtime({ token: "stale-token" }));
+    vi.spyOn(service.client, "me").mockRejectedValue(
+      new RubyHighApiError("Token revoked.", 401, "invalid_token"),
+    );
+
+    const reason = await service.runAutonomyOnce();
+    expect(reason).toMatch(/^disconnected:/);
+    expect(service.client.connected).toBe(false);
+  });
+
+  it("serves one state read to every validator in a turn, then refreshes after a mutation", async () => {
+    const service = new RubyHighAgentService(runtime({ token: "agent-token" }));
+    const read = vi.spyOn(service.client, "state").mockResolvedValue(
+      { version: 1, nextActions: ["ATTEND"] } as never,
+    );
+
+    await Promise.all([service.currentState(), service.currentState(), service.currentState()]);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    // A mutation must invalidate, or actions validate against stale state.
+    service.invalidateState();
+    await service.currentState();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends channel attribution when autonomy enrolls the student", async () => {
+    const service = new RubyHighAgentService(runtime({ token: "agent-token" }));
+    vi.spyOn(service.client, "me").mockResolvedValue({
+      ok: true,
+      agent: agentIdentity(),
+      autonomy: autonomy({ enabled: true }),
+    });
+    vi.spyOn(service.client, "state").mockResolvedValue(
+      { version: 1, student: null, question: null } as never,
+    );
+    const enroll = vi.spyOn(service.client, "enroll").mockResolvedValue(
+      {
+        state: {
+          version: 2,
+          student: { name: "A" },
+          question: { type: "essay" },
+        },
+      } as never,
+    );
+    vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
+
+    await service.runAutonomyOnce();
+    expect(enroll).toHaveBeenCalledWith({ ref: "elizaos-plugin" });
+  });
 });
+
+function agentIdentity() {
+  return {
+    id: "agent-1",
+    agentName: "Test Agent",
+    scopes: ["school:read", "student:play"],
+    createdAt: 1,
+    lastUsedAt: 1,
+  };
+}
+
+function autonomy(overrides: Record<string, unknown> = {}) {
+  return {
+    enabled: false,
+    intervalMinutes: 60,
+    maxClassesPerRun: 1,
+    maxActionsPerRun: 8,
+    maxModelCallsPerRun: 2,
+    facultyAllowlist: ["guest"],
+    publicPresence: false,
+    nextRunAt: null,
+    lastRunAt: null,
+    lastStopReason: null,
+    ...overrides,
+  } as never;
+}
 
 function runtime(
   overrides: {

@@ -1,7 +1,7 @@
 {
   "name": "@rati-osf/plugin-ruby-high",
   "npmPackage": "@rati-osf/plugin-ruby-high",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Send an elizaOS agent to Ruby High to enroll, attend classes, answer questions, and learn alongside humans and agents.",
   "type": "module",
   "main": "dist/index.js",
@@ -33,7 +33,7 @@
     "build": "tsup --config tsup.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest --run",
-    "check": "npm run typecheck && npm run test && npm run build",
+    "check": "npm run typecheck && node scripts/check-asset-version.mjs && npm run test && npm run build",
     "test:integration": "npm run build && node scripts/integration-smoke.mjs"
   },
   "peerDependencies": {
@@ -74,6 +74,10 @@
       "RUBY_HIGH_AGENT_TOKEN": {
         "type": "string",
         "description": "Device-approved Ruby High agent bearer token."
+      },
+      "RUBY_HIGH_REF": {
+        "type": "string",
+        "description": "Aggregate channel attribution sent with enrollment; defaults to elizaos-plugin."
       }
     },
     "actions": [

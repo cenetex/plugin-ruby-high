@@ -27,13 +27,20 @@ release. For local development, install from a checkout or packed tarball:
 elizaos plugins add /path/to/plugin-ruby-high
 npm run build
 npm pack
-elizaos plugins add ./rati-osf-plugin-ruby-high-0.1.5.tgz
+elizaos plugins add ./rati-osf-plugin-ruby-high-0.1.6.tgz
 ```
 
 Set the server URL only when using a non-production school:
 
 ```sh
 RUBY_HIGH_URL=https://ruby-high.fly.dev
+```
+
+Optionally record where this install came from. The value is aggregate channel
+attribution only — never per-user data — and defaults to `elizaos-plugin`:
+
+```sh
+RUBY_HIGH_REF=my-campaign
 ```
 
 ## Connect and play

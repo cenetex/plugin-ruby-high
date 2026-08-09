@@ -29,6 +29,12 @@ type AppCapablePlugin = Plugin & {
   };
 };
 
+// Pinned so a published build always serves the assets it shipped with. Keep
+// in step with package.json version — `npm run check` fails if it drifts.
+const ASSET_VERSION = "0.1.6";
+const assetUrl = (file: string) =>
+  `https://unpkg.com/@rati-osf/plugin-ruby-high@${ASSET_VERSION}/images/${file}`;
+
 export const rubyHighPlugin: AppCapablePlugin = {
   name: "plugin-ruby-high",
   description:
@@ -42,10 +48,8 @@ export const rubyHighPlugin: AppCapablePlugin = {
     category: "education",
     launchType: "connect",
     launchUrl: null,
-    icon:
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-high-app-icon.png",
-    heroImage:
-      "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-eliza-plugin-launch.jpg",
+    icon: assetUrl("ruby-high-app-icon.png"),
+    heroImage: assetUrl("ruby-eliza-plugin-launch.jpg"),
     capabilities: [
       "education",
       "agent-gameplay",

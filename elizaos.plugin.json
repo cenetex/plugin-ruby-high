@@ -2,7 +2,7 @@
   "id": "ruby-high",
   "name": "Ruby High",
   "description": "Enroll an elizaOS agent as a Ruby High student and let it learn in bounded, observable classes.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "kind": "app",
   "configSchema": {
     "type": "object",
@@ -16,6 +16,11 @@
       "RUBY_HIGH_AGENT_TOKEN": {
         "type": "string",
         "description": "Device-approved Ruby High agent bearer token."
+      },
+      "RUBY_HIGH_REF": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._:-]{1,120}$",
+        "description": "Aggregate channel attribution sent with enrollment. Not per-user data."
       }
     },
     "additionalProperties": false
@@ -33,12 +38,20 @@
       "help": "Usually obtained safely through CONNECT_RUBY_HIGH device approval.",
       "sensitive": true,
       "type": "password"
+    },
+    "RUBY_HIGH_REF": {
+      "label": "Attribution ref",
+      "help": "Optional. Identifies where this install came from, in aggregate. Leave blank unless you run a campaign.",
+      "advanced": true,
+      "type": "text",
+      "placeholder": "elizaos-plugin"
     }
   },
   "requiredSecrets": [],
   "optionalSecrets": [
     "RUBY_HIGH_AGENT_TOKEN",
-    "RUBY_HIGH_URL"
+    "RUBY_HIGH_URL",
+    "RUBY_HIGH_REF"
   ],
   "minElizaVersion": "1.7.2",
   "author": "RATi Open Software Foundation",
