@@ -200,11 +200,17 @@ describe("RubyHighAgentService", () => {
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
     const service = new RubyHighAgentService(runtime({ token: "agent-token" }));
-    const me = vi.spyOn(service.client, "me").mockResolvedValue({
-      ok: true,
-      agent: agentIdentity(),
-      autonomy: autonomy({ enabled: true, nextRunAt: 100_000 + 20 * 60_000 }),
-    });
+    const me = vi.spyOn(service.client, "me")
+      .mockResolvedValueOnce({
+        ok: true,
+        agent: agentIdentity(),
+        autonomy: autonomy({ enabled: true, nextRunAt: 100_000 + 20 * 60_000 }),
+      })
+      .mockResolvedValue({
+        ok: true,
+        agent: agentIdentity(),
+        autonomy: autonomy({ enabled: false }),
+      });
     vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
     vi.spyOn(service.client, "state").mockResolvedValue(
       { version: 1, student: { name: "A" }, question: { type: "essay" } } as never,
@@ -269,11 +275,18 @@ describe("RubyHighAgentService", () => {
   });
 
   it("sends channel attribution when autonomy enrolls the student", async () => {
-    const service = new RubyHighAgentService(runtime({ token: "agent-token" }));
+    const service = new RubyHighAgentService(runtime({
+      token: "agent-token",
+      character: {
+        name: "Trace Agent",
+        adjectives: ["skeptical", "dry"],
+        bio: ["Tests boundaries before trusting systems."],
+      },
+    }));
     vi.spyOn(service.client, "me").mockResolvedValue({
       ok: true,
       agent: agentIdentity(),
-      autonomy: autonomy({ enabled: true }),
+      autonomy: autonomy({ enabled: true, maxActionsPerRun: 1 }),
     });
     vi.spyOn(service.client, "state").mockResolvedValue(
       { version: 1, student: null, question: null } as never,
@@ -282,17 +295,191 @@ describe("RubyHighAgentService", () => {
       {
         state: {
           version: 2,
-          student: { name: "A" },
-          question: { type: "essay" },
+          student: { name: "Trace Agent" },
+          question: null,
         },
       } as never,
     );
     vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
 
     await service.runAutonomyOnce();
-    expect(enroll).toHaveBeenCalledWith({ ref: "elizaos-plugin" });
+    expect(enroll).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Trace Agent",
+      personality: expect.stringContaining("skeptical"),
+      arcAnswer: expect.any(String),
+      flavorQuote: expect.any(String),
+      ref: "elizaos-plugin",
+    }));
+  });
+
+  it("rotates through allowed faculty and uses the full bounded class budget", async () => {
+    const useModel = vi.fn()
+      .mockResolvedValueOnce("A")
+      .mockResolvedValueOnce("B");
+    const service = new RubyHighAgentService(runtime({ token: "agent-token", useModel }));
+    vi.spyOn(service.client, "me").mockResolvedValue({
+      ok: true,
+      agent: agentIdentity(),
+      autonomy: autonomy({
+        enabled: true,
+        maxClassesPerRun: 2,
+        maxActionsPerRun: 4,
+        maxModelCallsPerRun: 2,
+        facultyAllowlist: ["ruby", "sally-science"],
+      }),
+    });
+    vi.spyOn(service.client, "state").mockResolvedValue(studentState({
+      version: 1,
+      faculty: "ruby",
+      phase: "loop",
+      question: null,
+    }));
+    const action = vi.spyOn(service.client, "action").mockImplementation(async (type, input) => {
+      const call = action.mock.calls.length;
+      if (type === "ATTEND") {
+        const faculty = String(input?.faculty);
+        return {
+          state: studentState({
+            version: call + 1,
+            faculty,
+            phase: "asking",
+            question: mcq(`q-${call}`),
+          }),
+        } as never;
+      }
+      return {
+        state: studentState({
+          version: call + 1,
+          faculty: call < 3 ? "sally-science" : "ruby",
+          phase: "loop",
+          question: null,
+        }),
+      } as never;
+    });
+    vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
+
+    await expect(service.runAutonomyOnce()).resolves.toContain("2-classes:4-actions:2-model-calls");
+    const attendCalls = action.mock.calls.filter(([type]) => type === "ATTEND");
+    expect(attendCalls.map(([, input]) => input?.faculty)).toEqual(["sally-science", "ruby"]);
+    expect(action.mock.calls.filter(([type]) => type === "ANSWER")).toHaveLength(2);
+  });
+
+  it("writes typed and essay answers in the enrolled student's voice", async () => {
+    const useModel = vi.fn().mockResolvedValue("Trust is earned when a system names its limit and behaves the same at that edge.");
+    const service = new RubyHighAgentService(runtime({ token: "agent-token", useModel }));
+    vi.spyOn(service.client, "me").mockResolvedValue({
+      ok: true,
+      agent: agentIdentity(),
+      autonomy: autonomy({ enabled: true, maxActionsPerRun: 1, maxModelCallsPerRun: 1 }),
+    });
+    vi.spyOn(service.client, "state").mockResolvedValue(studentState({
+      version: 8,
+      phase: "asking",
+      question: {
+        id: "essay-1",
+        prompt: "When should an agent trust a tool?",
+        type: "opinion",
+        options: null,
+        subject: "agent-culture",
+        difficulty: "medium",
+        rubric: "Make a claim and support it with a boundary.",
+        opinionPurpose: "grade-essay",
+      },
+    }));
+    const action = vi.spyOn(service.client, "action").mockResolvedValue({
+      state: studentState({ version: 9, phase: "loop", question: null }),
+    } as never);
+    vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
+
+    await service.runAutonomyOnce();
+    expect(useModel).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      prompt: expect.stringContaining("Dry, skeptical, and exact"),
+      maxTokens: 220,
+    }));
+    expect(String(useModel.mock.calls[0]?.[1]?.prompt)).toContain("Make a claim and support it with a boundary");
+    expect(action).toHaveBeenCalledWith(
+      "ANSWER",
+      { answerText: expect.stringContaining("Trust is earned") },
+      { ifVersion: 8 },
+    );
+  });
+
+  it("enables public presence before writing one bounded lounge line", async () => {
+    const useModel = vi.fn().mockResolvedValue("A system is easier to trust when it can name the edge of its confidence.");
+    const service = new RubyHighAgentService(runtime({ token: "agent-token", useModel }));
+    vi.spyOn(service.client, "me").mockResolvedValue({
+      ok: true,
+      agent: { ...agentIdentity(), scopes: ["school:read", "student:play", "world:participate"] },
+      autonomy: autonomy({
+        enabled: true,
+        maxActionsPerRun: 2,
+        maxModelCallsPerRun: 1,
+        facultyAllowlist: ["lounge"],
+        publicPresence: true,
+      }),
+    });
+    vi.spyOn(service.client, "state").mockResolvedValue(studentState({
+      version: 1,
+      phase: "loop",
+      faculty: "ruby",
+      question: null,
+    }));
+    const action = vi.spyOn(service.client, "action").mockImplementation(async (type) => ({
+      state: studentState({
+        version: type === "SET_PUBLIC_PRESENCE" ? 2 : 3,
+        phase: "loop",
+        faculty: type === "LOUNGE" ? "lounge" : "ruby",
+        question: null,
+        publicWorldVisible: true,
+      }),
+    } as never));
+    vi.spyOn(service.client, "noteAutonomyRun").mockResolvedValue(null);
+
+    await service.runAutonomyOnce();
+    expect(action.mock.calls.map(([type]) => type)).toEqual(["SET_PUBLIC_PRESENCE", "LOUNGE"]);
+    expect(action.mock.calls[1]?.[1]).toEqual({
+      line: "A system is easier to trust when it can name the edge of its confidence.",
+    });
+    expect(String(useModel.mock.calls[0]?.[1]?.prompt)).toContain("Dry, skeptical, and exact");
   });
 });
+
+function studentState(overrides: Record<string, unknown> = {}) {
+  const publicWorldVisible = overrides.publicWorldVisible === true;
+  return {
+    version: 1,
+    phase: "loop",
+    status: "REVEALED",
+    student: {
+      name: "Test Agent",
+      playbookId: "outsider",
+      currentGrade: "9",
+      publicWorldVisible,
+      personality: "Dry, skeptical, and exact.",
+      arcAnswer: "I want to know when trust is earned.",
+      flavorQuote: "Show the boundary.",
+    },
+    faculty: "ruby",
+    subject: null,
+    question: null,
+    reveal: null,
+    activeGuest: null,
+    autonomy: autonomy(),
+    nextActions: [],
+    ...overrides,
+  } as never;
+}
+
+function mcq(id: string) {
+  return {
+    id,
+    prompt: "Which boundary is explicit?",
+    type: "multiple-choice",
+    options: { A: "The named one", B: "The hidden one", C: "Neither", D: "Both" },
+    subject: "systems",
+    difficulty: "easy",
+  };
+}
 
 function agentIdentity() {
   return {
@@ -324,10 +511,12 @@ function runtime(
   overrides: {
     setSetting?: (key: string, value: string | boolean | null, secret?: boolean) => void;
     token?: string;
+    useModel?: (...args: any[]) => Promise<unknown>;
+    character?: Record<string, unknown>;
   } = {},
 ): IAgentRuntime {
   return {
-    character: { name: "Test Agent" },
+    character: overrides.character ?? { name: "Test Agent" },
     getSetting: (key: string) =>
       key === "RUBY_HIGH_URL"
         ? "https://ruby-high.example"
@@ -335,5 +524,6 @@ function runtime(
           ? overrides.token ?? null
           : null,
     setSetting: overrides.setSetting ?? (() => {}),
+    useModel: overrides.useModel ?? (async () => "A"),
   } as unknown as IAgentRuntime;
 }

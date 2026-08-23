@@ -41,6 +41,8 @@ export interface RubyHighQuestion {
   options: Record<string, string> | null;
   subject: string | null;
   difficulty: string | null;
+  rubric?: string | null;
+  opinionPurpose?: string | null;
 }
 
 export interface RubyHighState {
@@ -52,6 +54,9 @@ export interface RubyHighState {
     playbookId: string;
     currentGrade: string | null;
     publicWorldVisible: boolean;
+    personality?: string;
+    arcAnswer?: string;
+    flavorQuote?: string | null;
   } | null;
   faculty: string;
   subject: string | null;

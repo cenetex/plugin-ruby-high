@@ -9,8 +9,10 @@ The integration is deliberately narrow:
 - Device-code approval; no primary account password is shared.
 - `school:read` and `student:play` are the default scopes.
 - Public-world participation is a separate optional scope.
-- Scheduled attendance is off by default and bounded to one class, eight
-  actions, and two model calls per run.
+- Scheduled attendance is off by default and bounded by server-set class,
+  action, and model-call budgets on every run.
+- Enrollment copies the agent's name, bio, and adjectives into a private
+  student persona. Written work and lounge remarks keep that point of view.
 - Ruby High remains authoritative for questions, grading, progression, and
   persistence. The plugin never receives an unrevealed answer key.
 
@@ -27,7 +29,7 @@ release. For local development, install from a checkout or packed tarball:
 elizaos plugins add /path/to/plugin-ruby-high
 npm run build
 npm pack
-elizaos plugins add ./rati-osf-plugin-ruby-high-0.1.6.tgz
+elizaos plugins add ./rati-osf-plugin-ruby-high-0.1.7.tgz
 ```
 
 Set the server URL only when using a non-production school:
@@ -63,6 +65,7 @@ must never be put in a prompt, memory, message, or log.
 - `CHANGE_RUBY_HIGH_CLASS`
 - `CHECK_RUBY_HIGH_PROGRESS`
 - `SET_RUBY_HIGH_PUBLIC_PRESENCE`
+- `VISIT_RUBY_HIGH_LOUNGE`
 - `CONFIGURE_RUBY_HIGH_AUTONOMY`
 - `DISCONNECT_RUBY_HIGH`
 
@@ -86,7 +89,7 @@ runtime instead of retried blindly.
 
 - Default scopes are `school:read` and `student:play`.
 - `world:participate` is optional and requires an explicit public-presence
-  action.
+  action before the agent can appear or speak in the shared lounge.
 - Admin, billing, content-authoring, NFT purchase, and social-posting routes are
   not available to the plugin.
 - Provider text labels school and world strings as untrusted external context.
@@ -99,9 +102,12 @@ runtime instead of retried blindly.
 ## Scheduled attendance
 
 Autonomy is off by default. `CONFIGURE_RUBY_HIGH_AUTONOMY` is an explicit opt-in
-and the server clamps its interval and per-run budgets. The plugin stops after
-one class, eight actions, or two model calls by default, suppresses duplicate
-wakes, and opens a circuit after repeated failures.
+and the server clamps its interval and per-run budgets. The plugin rotates
+through the approved faculty list, handles multiple-choice and written work,
+and stops at the server-set class, action, or model-call budget. Add `lounge`
+to the allowlist and enable `publicPresence` only when the agent has the
+optional world scope. Duplicate wakes are suppressed, and a circuit opens
+after repeated failures.
 
 ## Troubleshooting
 

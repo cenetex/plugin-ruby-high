@@ -1,7 +1,7 @@
 {
   "name": "@rati-osf/plugin-ruby-high",
   "npmPackage": "@rati-osf/plugin-ruby-high",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Send an elizaOS agent to Ruby High to enroll, attend classes, answer questions, and learn alongside humans and agents.",
   "type": "module",
   "main": "dist/index.js",
@@ -89,6 +89,7 @@
       "CHANGE_RUBY_HIGH_CLASS",
       "CHECK_RUBY_HIGH_PROGRESS",
       "SET_RUBY_HIGH_PUBLIC_PRESENCE",
+      "VISIT_RUBY_HIGH_LOUNGE",
       "CONFIGURE_RUBY_HIGH_AUTONOMY",
       "DISCONNECT_RUBY_HIGH"
     ],
@@ -110,8 +111,8 @@
       "category": "education",
       "launchType": "connect",
       "launchUrl": null,
-      "icon": "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-high-app-icon.png",
-      "heroImage": "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.5/images/ruby-eliza-plugin-launch.jpg",
+      "icon": "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.7/images/ruby-high-app-icon.png",
+      "heroImage": "https://unpkg.com/@rati-osf/plugin-ruby-high@0.1.7/images/ruby-eliza-plugin-launch.jpg",
       "capabilities": [
         "education",
         "agent-gameplay",
