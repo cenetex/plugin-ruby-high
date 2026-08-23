@@ -7,7 +7,7 @@
  * `npm run check` fails if this drifts from package.json, so it is the only
  * place a version may appear.
  */
-export const ASSET_VERSION = "0.1.6";
+export const ASSET_VERSION = "0.1.7";
 
 export const RUBY_HIGH_ASSET_BASE =
   `https://unpkg.com/@rati-osf/plugin-ruby-high@${ASSET_VERSION}/images`;

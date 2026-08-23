@@ -66,6 +66,7 @@ export const rubyHighRoutes: RubyHighRoute[] = [
         facultyAllowlist: Array.isArray(input.facultyAllowlist)
           ? input.facultyAllowlist.map(String)
           : undefined,
+        publicPresence: input.publicPresence === true,
       });
       res.status(200).json({ ok: true, autonomy });
     },

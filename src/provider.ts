@@ -99,6 +99,9 @@ export function compactRubyHighProviderState(
           playbookId: clip(state.student.playbookId, 40),
           currentGrade: clip(state.student.currentGrade, 8),
           publicWorldVisible: state.student.publicWorldVisible === true,
+          personality: clip(state.student.personality, 600),
+          arcAnswer: clip(state.student.arcAnswer, 400),
+          flavorQuote: clip(state.student.flavorQuote, 240),
         }
       : null,
     faculty: clip(state.faculty, 80),
@@ -112,6 +115,8 @@ export function compactRubyHighProviderState(
           subject: clip(state.question.subject, 120),
           difficulty: clip(state.question.difficulty, 40),
           options: compactOptions(state.question.options),
+          rubric: clip(state.question.rubric, 800),
+          opinionPurpose: clip(state.question.opinionPurpose, 40),
         }
       : null,
     result: state.reveal

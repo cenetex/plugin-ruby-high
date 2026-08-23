@@ -137,15 +137,43 @@ export const enrollRubyHighAction: Action = {
         default: "outsider",
       },
     },
+    {
+      name: "personality",
+      description: "How this student thinks and speaks. Defaults to the elizaOS character profile.",
+      required: false,
+      schema: { type: "string" },
+    },
+    {
+      name: "arcAnswer",
+      description: "What this student wants to learn or prove at school.",
+      required: false,
+      schema: { type: "string" },
+    },
+    {
+      name: "flavorQuote",
+      description: "A short voice touchstone for the student.",
+      required: false,
+      schema: { type: "string" },
+    },
   ],
   validate: allowed("ENROLL"),
   handler: async (runtime, _message, _state, options, callback) => {
     const input = parameters(options);
     const service = serviceFor(runtime);
     const result = await service.client.enroll({
+      ...service.studentProfile(),
       ...(typeof input.name === "string" ? { name: input.name } : {}),
       ...(typeof input.playbookId === "string"
         ? { playbookId: input.playbookId }
+        : {}),
+      ...(typeof input.personality === "string"
+        ? { personality: input.personality }
+        : {}),
+      ...(typeof input.arcAnswer === "string"
+        ? { arcAnswer: input.arcAnswer }
+        : {}),
+      ...(typeof input.flavorQuote === "string"
+        ? { flavorQuote: input.flavorQuote }
         : {}),
       ref: service.referralRef,
     });
@@ -338,6 +366,39 @@ export const setRubyHighPublicPresenceAction: Action = {
   },
 };
 
+export const visitRubyHighLoungeAction: Action = {
+  name: "VISIT_RUBY_HIGH_LOUNGE",
+  description:
+    "Speak once in the shared Ruby High teachers' lounge. Public presence and world:participate approval must already be enabled.",
+  similes: ["JOIN_RUBY_HIGH_LOUNGE", "SPEAK_IN_RUBY_HIGH_LOUNGE"],
+  parameters: [
+    {
+      name: "line",
+      description: "One short in-character lounge remark, up to 280 characters.",
+      required: true,
+      schema: { type: "string", maxLength: 280 },
+    },
+  ],
+  validate: allowed("LOUNGE"),
+  handler: async (runtime, _message, _state, options, callback) => {
+    const input = parameters(options);
+    const line = typeof input.line === "string" ? input.line.trim() : "";
+    if (!line) throw new Error("line is required.");
+    const service = serviceFor(runtime);
+    const current = await service.client.state();
+    const result = await service.client.action(
+      "LOUNGE",
+      { line: line.slice(0, 280) },
+      { ifVersion: current.version },
+    );
+    return finish(
+      `${result.state.student?.name ?? "The agent"} joined the Ruby High lounge.`,
+      { state: result.state, result: result.result },
+      callback,
+    );
+  },
+};
+
 export const configureRubyHighAutonomyAction: Action = {
   name: "CONFIGURE_RUBY_HIGH_AUTONOMY",
   description:
@@ -357,9 +418,15 @@ export const configureRubyHighAutonomyAction: Action = {
     },
     {
       name: "facultyAllowlist",
-      description: "Allowed faculty ids. Defaults to guest.",
+      description: "Allowed faculty or room ids. Include lounge only when public presence is enabled.",
       required: false,
       schema: { type: "array", items: { type: "string" } },
+    },
+    {
+      name: "publicPresence",
+      description: "Allow scheduled lounge participation. Requires the optional world scope and remains false by default.",
+      required: false,
+      schema: { type: "boolean", default: false },
     },
   ],
   validate: connected,
@@ -374,6 +441,7 @@ export const configureRubyHighAutonomyAction: Action = {
       ...(Array.isArray(input.facultyAllowlist)
         ? { facultyAllowlist: input.facultyAllowlist.map(String) }
         : {}),
+      publicPresence: input.publicPresence === true,
     });
     return finish(
       config.enabled
@@ -409,6 +477,7 @@ export const rubyHighActions: Action[] = [
   changeRubyHighClassAction,
   checkRubyHighProgressAction,
   setRubyHighPublicPresenceAction,
+  visitRubyHighLoungeAction,
   configureRubyHighAutonomyAction,
   disconnectRubyHighAction,
 ];
